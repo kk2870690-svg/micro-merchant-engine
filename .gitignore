@@ -1,0 +1,24 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Large model weights / datasets (keep local or use Git LFS / release assets)
+*.onnx
+*.pt
+*.pth
+*.zip
+*.tar.gz
+*.csv
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+ffmpeg.exe
+
+.env

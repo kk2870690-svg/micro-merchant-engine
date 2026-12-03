@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Micro-Merchant Credit Assessment Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2 rounded-xl text-white shadow-sm shadow-blue-200">
+                    <i data-lucide="shopping-cart" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-900 leading-tight">Micro-Merchant Credit Assessment Engine</h1>
+                    <p class="text-xs text-slate-500">Multi-modal AI risk evaluation platform (Vision, Voice & SLM)</p>
+                </div>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span> System Ready
+            </span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-8 w-full">
+        
+        <div class="lg:col-span-6 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <h2 class="text-sm font-semibold text-slate-900 uppercase tracking-wider mb-4 flex items-center">
+                    <i data-lucide="sliders" class="w-4 h-4 mr-2 text-blue-600"></i> Configuration & Tuning
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Active Ollama Model</label>
+                        <input type="text" id="ollamaModel" value="qwen2.5:1.5b-instruct" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Confidence Threshold (<span id="confVal">0.30</span>)</label>
+                        <input type="range" id="confSlider" min="0.05" max="0.90" step="0.05" value="0.30" class="w-full accent-blue-600 mt-2">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <h2 class="text-base font-semibold text-slate-900 mb-3 flex items-center">
+                    <i data-lucide="camera" class="w-5 h-5 mr-2 text-blue-600"></i> 1. Shelf Inventory Computer Vision Audit
+                </h2>
+                <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-50 transition cursor-pointer relative" id="dropZone">
+                    <input type="file" id="imageUpload" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
+                    <i data-lucide="upload-cloud" class="w-10 h-10 text-slate-400 mx-auto mb-2"></i>
+                    <p class="text-sm font-medium text-slate-700">Drop store shelf image here, or <span class="text-blue-600">browse</span></p>
+                </div>
+
+                <div id="imagePreviewContainer" class="mt-4 hidden space-y-4">
+                    <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                        <img id="shelfImagePreview" class="w-full h-auto max-h-80 object-contain mx-auto" alt="Shelf preview">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-center">
+                            <span class="text-xs text-slate-500 block uppercase font-semibold">Detected Count</span>
+                            <span id="detectedCount" class="text-2xl font-bold text-slate-900">0</span>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-center">
+                            <span class="text-xs text-slate-500 block uppercase font-semibold">Inventory Health</span>
+                            <span id="inventoryStatus" class="text-sm font-bold text-slate-600 mt-1 inline-block">Pending</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <h2 class="text-base font-semibold text-slate-900 mb-3 flex items-center">
+                    <i data-lucide="mic" class="w-5 h-5 mr-2 text-blue-600"></i> 2. Merchant Audio Interview
+                </h2>
+                <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-50 transition cursor-pointer relative">
+                    <input type="file" id="audioUpload" accept="audio/*" class="absolute inset-0 opacity-0 cursor-pointer">
+                    <i data-lucide="file-audio" class="w-10 h-10 text-slate-400 mx-auto mb-2"></i>
+                    <p class="text-sm font-medium text-slate-700">Upload voice note (.mp3, .wav, .m4a)</p>
+                </div>
+                <div id="audioPreviewContainer" class="mt-4 hidden space-y-3">
+                    <audio id="audioPlayer" controls class="w-full"></audio>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-6 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between h-full min-h-[600px]">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900 mb-4 flex items-center">
+                        <i data-lucide="shield-check" class="w-5 h-5 mr-2 text-blue-600"></i> 3. AI Risk & Revenue Cross-Check Report
+                    </h2>
+                    <div id="reportPlaceholder" class="border border-slate-200 rounded-xl p-12 text-center bg-slate-50 my-6">
+                        <i data-lucide="cpu" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
+                        <h3 class="text-sm font-semibold text-slate-700">Awaiting Inputs</h3>
+                        <p class="text-xs text-slate-500 mt-1">Upload a store shelf image to run ONNX inference.</p>
+                    </div>
+                </div>
+
+                <div class="pt-6 border-t border-slate-100 mt-6">
+                    <button id="generateBtn" disabled class="w-full bg-blue-600 text-white font-medium py-3 px-4 rounded-xl shadow-sm hover:bg-blue-700 transition disabled:opacity-50">
+                        Generate Credit Assessment Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        lucide.createIcons();
+
+        const imageUpload = document.getElementById('imageUpload');
+        const audioUpload = document.getElementById('audioUpload');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const shelfImagePreview = document.getElementById('shelfImagePreview');
+        const audioPreviewContainer = document.getElementById('audioPreviewContainer');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const generateBtn = document.getElementById('generateBtn');
+        const reportPlaceholder = document.getElementById('reportPlaceholder');
+        const detectedCount = document.getElementById('detectedCount');
+        const inventoryStatus = document.getElementById('inventoryStatus');
+
+        let hasImage = false;
+        let hasAudio = false;
+
+        function checkReadyState() {
+            if (hasImage) generateBtn.removeAttribute('disabled');
+        }
+
+        imageUpload.addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                shelfImagePreview.src = URL.createObjectURL(file);
+                imagePreviewContainer.classList.remove('hidden');
+                inventoryStatus.textContent = "Processing ONNX...";
+
+                const formData = new FormData();
+                formData.append("image", file);
+                formData.append("conf", document.getElementById('confSlider')?.value || 0.30);
+
+                try {
+                    const response = await fetch('/predict', { 
+                        method: 'POST', 
+                        body: formData 
+                    });
+                    
+                    const data = await response.json();
+
+                    if(data.error) {
+                        alert(data.error);
+                        return;
+                    }
+
+                    shelfImagePreview.src = data.image;
+                    detectedCount.textContent = data.count;
+                    inventoryStatus.textContent = data.status;
+                    
+                    if (data.status === "Well Stocked") {
+                        inventoryStatus.className = "text-sm font-bold text-emerald-600 mt-1 inline-block";
+                    } else if (data.status === "Moderate Stock") {
+                        inventoryStatus.className = "text-sm font-bold text-amber-600 mt-1 inline-block";
+                    } else {
+                        inventoryStatus.className = "text-sm font-bold text-rose-600 mt-1 inline-block";
+                    }
+
+                    hasImage = true;
+                    checkReadyState();
+                } catch (err) {
+                    console.error("Inference request failed:", err);
+                    alert("Failed to connect to Python backend. Ensure Flask is running at http://127.0.0.1:5000");
+                }
+            }
+        });
+
+        audioUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+                if (file) {
+                audioPlayer.src = URL.createObjectURL(file);
+                audioPreviewContainer.classList.remove('hidden');
+                hasAudio = true;
+            }
+        });
+    </script>
+</body>
+</html>
