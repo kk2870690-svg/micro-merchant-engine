@@ -31,7 +31,7 @@
     </header>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-8 w-full">
-        
+
         <div class="lg:col-span-6 space-y-6">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <h2 class="text-sm font-semibold text-slate-900 uppercase tracking-wider mb-4 flex items-center">
@@ -87,6 +87,11 @@
                 </div>
                 <div id="audioPreviewContainer" class="mt-4 hidden space-y-3">
                     <audio id="audioPlayer" controls class="w-full"></audio>
+                    <p id="transcriptStatus" class="text-xs text-slate-500"></p>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Merchant Transcript (Editable)</label>
+                        <textarea id="transcriptInput" rows="3" placeholder="Transcript appears here after Whisper processing, or type/edit manually..." class="w-full bg-slate-50 border border-slate-300 rounded-lg p-3 text-sm text-slate-800"></textarea>
+                    </div>
                 </div>
             </div>
         </div>
@@ -100,7 +105,32 @@
                     <div id="reportPlaceholder" class="border border-slate-200 rounded-xl p-12 text-center bg-slate-50 my-6">
                         <i data-lucide="cpu" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
                         <h3 class="text-sm font-semibold text-slate-700">Awaiting Inputs</h3>
-                        <p class="text-xs text-slate-500 mt-1">Upload a store shelf image to run ONNX inference.</p>
+                        <p class="text-xs text-slate-500 mt-1">Upload a store shelf image to run ONNX inference, then generate the report.</p>
+                    </div>
+                    <div id="reportContent" class="hidden space-y-4 my-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-blue-50 border border-blue-100 p-4 rounded-xl text-center">
+                                <span class="text-xs font-semibold text-blue-600 uppercase">Credit Score</span>
+                                <div id="scoreDisplay" class="text-3xl font-extrabold text-blue-900 mt-1">--</div>
+                                <span class="text-[11px] text-blue-500">Scale: 300 - 850</span>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-center flex flex-col justify-center">
+                                <span class="text-xs font-semibold text-slate-500 uppercase">Risk Tier</span>
+                                <span id="riskBadge" class="inline-block px-3 py-1 bg-slate-200 text-slate-800 font-bold text-xs rounded-full mx-auto mt-2">Pending</span>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl">
+                            <h4 class="text-xs font-bold text-emerald-800 uppercase mb-1">Recommended Loan Limit</h4>
+                            <p id="loanLimitText" class="text-sm font-semibold text-emerald-950">--</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">Inventory & Revenue Cross-Check</h4>
+                            <p id="revenueAlignmentText" class="text-sm text-slate-700">--</p>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl">
+                            <h4 class="text-xs font-bold text-amber-700 uppercase mb-1">Risk Breakdown</h4>
+                            <p id="riskBreakdownText" class="text-sm text-amber-900">--</p>
+                        </div>
                     </div>
                 </div>
 
@@ -116,75 +146,152 @@
     <script>
         lucide.createIcons();
 
+        const confSlider = document.getElementById('confSlider');
+        const confVal = document.getElementById('confVal');
+        const ollamaModel = document.getElementById('ollamaModel');
         const imageUpload = document.getElementById('imageUpload');
         const audioUpload = document.getElementById('audioUpload');
         const imagePreviewContainer = document.getElementById('imagePreviewContainer');
         const shelfImagePreview = document.getElementById('shelfImagePreview');
         const audioPreviewContainer = document.getElementById('audioPreviewContainer');
         const audioPlayer = document.getElementById('audioPlayer');
+        const transcriptStatus = document.getElementById('transcriptStatus');
+        const transcriptInput = document.getElementById('transcriptInput');
         const generateBtn = document.getElementById('generateBtn');
         const reportPlaceholder = document.getElementById('reportPlaceholder');
+        const reportContent = document.getElementById('reportContent');
         const detectedCount = document.getElementById('detectedCount');
         const inventoryStatus = document.getElementById('inventoryStatus');
 
+        let latestCount = 0;
+        let latestStatus = "Pending";
         let hasImage = false;
-        let hasAudio = false;
+
+        confSlider.addEventListener('input', () => {
+            confVal.textContent = parseFloat(confSlider.value).toFixed(2);
+        });
 
         function checkReadyState() {
-            if (hasImage) generateBtn.removeAttribute('disabled');
+            if (hasImage) generateBtn.disabled = false;
         }
 
         imageUpload.addEventListener('change', async function(e) {
             const file = e.target.files[0];
-            if (file) {
-                shelfImagePreview.src = URL.createObjectURL(file);
-                imagePreviewContainer.classList.remove('hidden');
-                inventoryStatus.textContent = "Processing ONNX...";
+            if (!file) return;
 
-                const formData = new FormData();
-                formData.append("image", file);
-                formData.append("conf", document.getElementById('confSlider')?.value || 0.30);
+            shelfImagePreview.src = URL.createObjectURL(file);
+            imagePreviewContainer.classList.remove('hidden');
+            inventoryStatus.textContent = "Processing ONNX...";
+            inventoryStatus.className = "text-sm font-bold text-slate-600 mt-1 inline-block";
 
-                try {
-                    const response = await fetch('/predict', { 
-                        method: 'POST', 
-                        body: formData 
-                    });
-                    
-                    const data = await response.json();
+            const formData = new FormData();
+            formData.append("image", file);
+            formData.append("conf", confSlider.value);
 
-                    if(data.error) {
-                        alert(data.error);
-                        return;
-                    }
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
 
-                    shelfImagePreview.src = data.image;
-                    detectedCount.textContent = data.count;
-                    inventoryStatus.textContent = data.status;
-                    
-                    if (data.status === "Well Stocked") {
-                        inventoryStatus.className = "text-sm font-bold text-emerald-600 mt-1 inline-block";
-                    } else if (data.status === "Moderate Stock") {
-                        inventoryStatus.className = "text-sm font-bold text-amber-600 mt-1 inline-block";
-                    } else {
-                        inventoryStatus.className = "text-sm font-bold text-rose-600 mt-1 inline-block";
-                    }
-
-                    hasImage = true;
-                    checkReadyState();
-                } catch (err) {
-                    console.error("Inference request failed:", err);
-                    alert("Failed to connect to Python backend. Ensure Flask is running at http://127.0.0.1:5000");
+                if (!response.ok || data.error) {
+                    alert(data.error || "Prediction error");
+                    inventoryStatus.textContent = "Error";
+                    return;
                 }
+
+                shelfImagePreview.src = data.image;
+                latestCount = data.count;
+                latestStatus = data.status;
+                detectedCount.textContent = data.count;
+                inventoryStatus.textContent = data.status;
+
+                if (data.status === "Well Stocked") {
+                    inventoryStatus.className = "text-sm font-bold text-emerald-600 mt-1 inline-block";
+                } else if (data.status === "Moderate Stock") {
+                    inventoryStatus.className = "text-sm font-bold text-amber-600 mt-1 inline-block";
+                } else {
+                    inventoryStatus.className = "text-sm font-bold text-rose-600 mt-1 inline-block";
+                }
+
+                hasImage = true;
+                checkReadyState();
+            } catch (err) {
+                console.error("Inference request failed:", err);
+                inventoryStatus.textContent = "Connection Failed";
+                alert("Failed to connect to Python backend. Ensure Flask is running at http://127.0.0.1:5000");
             }
         });
 
-        audioUpload.addEventListener('change', function(e) {
+        audioUpload.addEventListener('change', async function(e) {
             const file = e.target.files[0];
-                if (file) {
-                audioPlayer.src = URL.createObjectURL(file);
-                audioPreviewContainer.classList.remove('hidden');
-                hasAudio = true;
+            if (!file) return;
+
+            audioPlayer.src = URL.createObjectURL(file);
+            audioPreviewContainer.classList.remove('hidden');
+            transcriptStatus.textContent = "Transcribing audio with Whisper...";
+
+            const formData = new FormData();
+            formData.append("audio", file);
+
+            try {
+                const response = await fetch('/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    transcriptStatus.textContent = "Transcription error: " + (data.error || "Unknown error");
+                    return;
+                }
+
+                transcriptInput.value = data.transcript || "";
+                transcriptStatus.textContent = "Transcription complete. You can edit the text above before generating the report.";
+            } catch (err) {
+                console.error("Transcription failed:", err);
+                transcriptStatus.textContent = "Failed to reach /transcribe. You can still type the transcript manually.";
+            }
+        });
+
+        generateBtn.addEventListener('click', async function() {
+            generateBtn.disabled = true;
+            generateBtn.textContent = "Generating Assessment via Ollama...";
+
+            try {
+                const response = await fetch('/assess', {
+                    method: 'POST',
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        count: latestCount,
+                        status: latestStatus,
+                        transcript: transcriptInput.value.trim(),
+                        model: ollamaModel.value.trim() || "qwen2.5:1.5b-instruct"
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    alert(data.error || "Assessment failed");
+                    return;
+                }
+
+                reportPlaceholder.classList.add('hidden');
+                reportContent.classList.remove('hidden');
+
+                document.getElementById('scoreDisplay').textContent = data.credit_score;
+                document.getElementById('riskBadge').textContent = data.risk_level;
+                document.getElementById('loanLimitText').textContent = data.recommended_loan_limit;
+                document.getElementById('revenueAlignmentText').textContent = data.revenue_alignment;
+                document.getElementById('riskBreakdownText').textContent = data.risk_breakdown;
+            } catch (err) {
+                console.error("Assessment request failed:", err);
+                alert("Failed to reach /assess. Check that Flask and Ollama are running.");
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.textContent = "Generate Credit Assessment Report";
             }
         });
     </script>

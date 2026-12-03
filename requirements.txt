@@ -1,8 +1,7 @@
-streamlit>=1.30.0
-ultralytics>=8.0.0
+flask>=3.0.0
+flask-cors>=4.0.0
 opencv-python>=4.7.0
 numpy>=1.23.0
 onnxruntime>=1.15.0
-openai-whisper>=20231117
 requests>=2.31.0
-fpdf2>=2.7.4
+openai-whisper>=20231117
